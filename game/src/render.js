@@ -74,7 +74,7 @@ function drawExplorerHand(ctx, run, width, height, time) {
   // A brass sun-compass held low in view: needle tracks the portal.
   const bob = Math.sin(run.player.bob || 0) * (run.player.moving ? 6 : 2) + Math.sin(time * 1.7) * 2;
   const sway = Math.cos(run.player.bob || 0) * (run.player.moving ? 4 : 1);
-  const x = width - 342 + sway;
+  const x = width - 384 + sway;
   const y = height - 104 + bob;
   const exitAngle = Math.atan2(run.floor.exit[1] + 0.5 - run.player.y, run.floor.exit[0] + 0.5 - run.player.x);
   let rel = exitAngle - run.player.angle;
