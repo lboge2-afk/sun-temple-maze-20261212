@@ -29,81 +29,140 @@ function rule(ctx, x, y, w, align = 'left') {
 function drawMinimap(ctx, run, cx, cy, radius) {
   const floor = run.floor;
   ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.55)';
+  ctx.shadowBlur = 16;
+  ctx.shadowOffsetY = 5;
   ctx.beginPath();
   ctx.arc(cx, cy, radius + 9, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(24,14,18,0.58)';
+  ctx.fillStyle = 'rgba(20,11,14,0.72)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,205,110,0.78)';
-  ctx.lineWidth = 2;
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  ctx.strokeStyle = 'rgba(255,205,110,0.9)';
+  ctx.lineWidth = 2.4;
   ctx.stroke();
   ctx.beginPath();
   ctx.arc(cx, cy, radius + 3, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(255,240,200,0.28)';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = 'rgba(255,240,200,0.35)';
+  ctx.lineWidth = 1.2;
   ctx.stroke();
+  // Brass tick marks around the rim, like an astrolabe.
+  ctx.strokeStyle = 'rgba(255,205,110,0.55)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12;
+    const inner = i % 6 === 0 ? radius + 1 : radius + 4;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    ctx.lineTo(cx + Math.cos(a) * (radius + 8), cy + Math.sin(a) * (radius + 8));
+    ctx.stroke();
+  }
 
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.clip();
-  const parchment = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.35, 8, cx, cy, radius);
-  parchment.addColorStop(0, 'rgba(96,62,34,0.88)');
-  parchment.addColorStop(1, 'rgba(38,24,24,0.94)');
-  ctx.fillStyle = parchment;
+  // Near-black ground: unexplored stone stays dark so lit corridors leap out.
+  const ground = ctx.createRadialGradient(cx - radius * 0.3, cy - radius * 0.35, 8, cx, cy, radius);
+  ground.addColorStop(0, 'rgba(43,28,24,0.96)');
+  ground.addColorStop(1, 'rgba(16,10,13,0.97)');
+  ctx.fillStyle = ground;
   ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
-  const scale = Math.min((radius * 1.82) / floor.width, (radius * 1.82) / floor.height);
+  // Fit the whole floor inside the circle so no explored corner is clipped.
+  const scale = (radius * 1.94) / Math.hypot(floor.width, floor.height);
   const ox = cx - floor.width * scale / 2;
   const oy = cy - floor.height * scale / 2;
   for (let y = 0; y < floor.height; y++) {
     for (let x = 0; x < floor.width; x++) {
       if (!run.explored.has(cellId(x, y))) continue;
       const wall = floor.grid[y][x] === 1;
-      ctx.fillStyle = wall ? 'rgba(214,164,92,0.92)' : 'rgba(255,226,160,0.94)';
-      ctx.fillRect(ox + x * scale, oy + y * scale, Math.max(1, scale - 0.6), Math.max(1, scale - 0.6));
+      // Explored walls: dark umber. Explored corridors: bright gold, full
+      // cell, so the walked paths read as thick connected routes at a glance.
+      ctx.fillStyle = wall ? 'rgba(74,50,34,0.96)' : '#ffd977';
+      ctx.fillRect(ox + x * scale, oy + y * scale, scale + 0.4, scale + 0.4);
+      if (!wall) {
+        ctx.fillStyle = 'rgba(255,244,205,0.55)';
+        const inset = scale * 0.22;
+        ctx.fillRect(ox + x * scale + inset, oy + y * scale + inset, scale - inset * 2, scale - inset * 2);
+      }
     }
   }
   if (floor.door && run.explored.has(cellId(floor.door.x, floor.door.y))) {
     ctx.fillStyle = floor.door.open ? '#8fe3c0' : '#ff8a4d';
-    ctx.fillRect(ox + floor.door.x * scale - 1, oy + floor.door.y * scale - 1, scale + 2, scale + 2);
+    ctx.strokeStyle = 'rgba(40,18,6,0.9)';
+    ctx.lineWidth = 1.6;
+    const dx = ox + floor.door.x * scale - 2;
+    const dy = oy + floor.door.y * scale - 2;
+    ctx.fillRect(dx, dy, scale + 4, scale + 4);
+    ctx.strokeRect(dx, dy, scale + 4, scale + 4);
   }
   for (const shard of floor.shards) {
     if (shard.taken || !run.explored.has(cellId(shard.cx, shard.cy))) continue;
-    ctx.fillStyle = '#ffd35c';
+    ctx.fillStyle = '#fff3c4';
+    ctx.strokeStyle = 'rgba(120,70,10,0.95)';
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(ox + shard.x * scale, oy + shard.y * scale, 2.4, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.arc(ox + shard.x * scale, oy + shard.y * scale, Math.max(3.2, scale * 0.34), 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
   }
   // Exit sun always marked: the way out is worth finding.
   const ex = ox + (floor.exit[0] + 0.5) * scale;
   const ey = oy + (floor.exit[1] + 0.5) * scale;
+  const exitGlow = ctx.createRadialGradient(ex, ey, 1, ex, ey, 26);
+  exitGlow.addColorStop(0, 'rgba(255,220,130,0.85)');
+  exitGlow.addColorStop(1, 'rgba(255,160,50,0)');
+  ctx.fillStyle = exitGlow;
+  ctx.beginPath(); ctx.arc(ex, ey, 26, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#ffe9a8';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(ex, ey, 6, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = '#ffd35c';
-  ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = 2.6;
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4;
     ctx.beginPath();
-    ctx.moveTo(ex + Math.cos(a) * 8, ey + Math.sin(a) * 8);
-    ctx.lineTo(ex + Math.cos(a) * 11, ey + Math.sin(a) * 11);
+    ctx.moveTo(ex + Math.cos(a) * 12, ey + Math.sin(a) * 12);
+    ctx.lineTo(ex + Math.cos(a) * 17, ey + Math.sin(a) * 17);
     ctx.stroke();
   }
-  // Explorer arrow.
+  ctx.fillStyle = '#ffb63d';
+  ctx.strokeStyle = 'rgba(90,45,10,0.95)';
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(ex, ey, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff6da';
+  ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI * 2); ctx.fill();
+  // Explorer arrow with a halo, big enough to spot instantly.
   const px = ox + run.player.x * scale;
   const py = oy + run.player.y * scale;
+  const halo = ctx.createRadialGradient(px, py, 1, px, py, 20);
+  halo.addColorStop(0, 'rgba(255,248,225,0.75)');
+  halo.addColorStop(1, 'rgba(255,248,225,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath(); ctx.arc(px, py, 20, 0, Math.PI * 2); ctx.fill();
   ctx.save();
   ctx.translate(px, py);
   ctx.rotate(run.player.angle);
-  ctx.fillStyle = '#fff8e6';
-  ctx.strokeStyle = 'rgba(90,45,10,0.9)';
-  ctx.lineWidth = 1.4;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = 'rgba(70,35,5,0.95)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(8, 0); ctx.lineTo(-5, -5); ctx.lineTo(-2, 0); ctx.lineTo(-5, 5);
+  ctx.moveTo(13, 0); ctx.lineTo(-8, -8); ctx.lineTo(-3.5, 0); ctx.lineTo(-8, 8);
   ctx.closePath(); ctx.fill(); ctx.stroke();
   ctx.restore();
   ctx.restore();
 
-  text(ctx, `${exploredPercent(run)}% explored`, cx, cy + radius + 24, 16, '#ffe9bd', 'center', 600);
+  // Explored plaque overlapping the bottom rim.
+  const label = `${exploredPercent(run)}% explored`;
+  ctx.save();
+  ctx.font = '700 18px Georgia, "Times New Roman", serif';
+  const labelW = ctx.measureText(label).width + 34;
+  const labelY = cy + radius + 12;
+  ctx.beginPath();
+  ctx.roundRect(cx - labelW / 2, labelY - 14, labelW, 28, 14);
+  ctx.fillStyle = 'rgba(24,14,16,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,205,110,0.85)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+  text(ctx, label, cx, labelY + 1, 18, '#ffe9bd', 'center', 700);
 }
 
 function drawCompass(ctx, run, width) {
@@ -163,9 +222,9 @@ export function drawHud(ctx, run, width, height, muted) {
   text(ctx, `☀ ${run.shards} sun shards${shardNeed}`, 34, height - 58, 20, '#ffd977', 'left', 700);
   text(ctx, `score ${run.score.toLocaleString('en-US')}${run.combo > 1 ? ` · combo x${run.combo}` : ''}`, 34, height - 30, 16, 'rgba(255,238,205,0.88)', 'left', 600);
   text(ctx, 'WASD walk · drag to look · Shift hurry · P pause · R restart', width / 2, height - 24, 14, 'rgba(255,240,214,0.66)', 'center', 400);
-  if (muted) text(ctx, 'sound off', width - 34, height - 178, 14, 'rgba(255,238,205,0.7)', 'right', 400);
+  if (muted) text(ctx, 'sound off', width - 34, 108, 14, 'rgba(255,238,205,0.7)', 'right', 400);
 
-  drawMinimap(ctx, run, width - 104, height - 104, 72);
+  drawMinimap(ctx, run, width - 148, height - 172, 126);
 
   // Center sight dot.
   ctx.save();
